@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bank Churn Predictor</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; }
+        input, select, button { width: 100%; padding: 10px; margin: 10px 0; border-radius: 4px; border: 1px solid #ccc; box-sizing: border-box; }
+        button { background: #007bff; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0056b3; }
+        .hidden { display: none; }
+        #result { text-align: center; font-size: 1.2em; font-weight: bold; margin-top: 20px; }
+        .churn-yes { color: #d9534f; }
+        .churn-no { color: #5cb85c; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="auth-section">
+    <h2>Login / Register</h2>
+    <input type="text" id="username" placeholder="Username" required>
+    <input type="password" id="password" placeholder="Password" required>
+    <button onclick="register()">Register</button>
+    <button onclick="login()">Login</button>
+    <p id="auth-msg"></p>
+</div>
+
+<div class="container hidden" id="predict-section">
+    <h2>Customer Details</h2>
+    <input type="number" id="credit_score" placeholder="Credit Score (e.g. 600)" required>
+    <select id="country">
+        <option value="France">France</option>
+        <option value="Spain">Spain</option>
+        <option value="Germany">Germany</option>
+    </select>
+    <select id="gender">
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+    </select>
+    <input type="number" id="age" placeholder="Age" required>
+    <input type="number" id="tenure" placeholder="Tenure (Years)" required>
+    <input type="number" id="balance" placeholder="Balance" required>
+    <input type="number" id="products_number" placeholder="Number of Products" required>
+    <select id="credit_card">
+        <option value="1">Has Credit Card</option>
+        <option value="0">No Credit Card</option>
+    </select>
+    <select id="active_member">
+        <option value="1">Active Member</option>
+        <option value="0">Inactive</option>
+    </select>
+    <input type="number" id="estimated_salary" placeholder="Estimated Salary" required>
+    
+    <button onclick="predict()">Predict Churn</button>
+    <p id="result"></p>
+</div>
+
+<script>
+    const API_URL = "http://localhost:8000";
+    let token = "";
+
+    async function register() {
+        const u = document.getElementById('username').value;
+        const p = document.getElementById('password').value;
+        const res = await fetch(`${API_URL}/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: u, password: p })
+        });
+        const data = await res.json();
+        document.getElementById('auth-msg').innerText = data.detail || data.message;
+    }
+
+    async function login() {
+        const u = document.getElementById('username').value;
+        const p = document.getElementById('password').value;
+        const formData = new URLSearchParams();
+        formData.append('username', u);
+        formData.append('password', p);
+
+        const res = await fetch(`${API_URL}/token`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: formData
+        });
+        const data = await res.json();
+        if (data.access_token) {
+            token = data.access_token;
+            document.getElementById('auth-section').classList.add('hidden');
+            document.getElementById('predict-section').classList.remove('hidden');
+        } else {
+            document.getElementById('auth-msg').innerText = "Login failed.";
+        }
+    }
+
+    async function predict() {
+        const payload = {
+            credit_score: parseFloat(document.getElementById('credit_score').value),
+            country: document.getElementById('country').value,
+            gender: document.getElementById('gender').value,
+            age: parseInt(document.getElementById('age').value),
+            tenure: parseInt(document.getElementById('tenure').value),
+            balance: parseFloat(document.getElementById('balance').value),
+            products_number: parseInt(document.getElementById('products_number').value),
+            credit_card: parseInt(document.getElementById('credit_card').value),
+            active_member: parseInt(document.getElementById('active_member').value),
+            estimated_salary: parseFloat(document.getElementById('estimated_salary').value)
+        };
+
+        const res = await fetch(`${API_URL}/predict`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+        });
+        
+        const data = await res.json();
+        const resultDiv = document.getElementById('result');
+        if (data.prediction === 1) {
+            resultDiv.innerHTML = `<span class="churn-yes">⚠️ High Risk: Customer is likely to churn.</span> (Source: ${data.source})`;
+        } else if (data.prediction === 0) {
+            resultDiv.innerHTML = `<span class="churn-no">✅ Safe: Customer is likely to stay.</span> (Source: ${data.source})`;
+        } else {
+            resultDiv.innerText = "Error making prediction.";
+        }
+    }
+</script>
+</body>
+</html>
